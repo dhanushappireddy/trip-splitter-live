@@ -1,315 +1,336 @@
-﻿# Trip Splitter Live – MCP Server
+# Trip Splitter Live - MCP Server
 
-A custom **Model Context Protocol (MCP) server** built using Python and FastMCP. This project demonstrates how to create an MCP server, expose Python functions as MCP tools, and test them using MCP Inspector.
+Trip Splitter is a Python **Model Context Protocol (MCP)** server built with FastMCP. It records shared trip expenses, handles equal or exact splits, converts foreign-currency expenses, calculates balances, and produces settlement payments.
+
+The server communicates over STDIO and stores trips in SQLite by default. PostgreSQL is available by setting `DATABASE_URL`.
+
+## Features
+
+- Create trips and add members
+- Record expenses paid in the trip currency or another currency
+- Split expenses equally or with exact per-member amounts
+- Fetch live exchange rates with a user-provided fallback
+- Prevent accidental duplicate expenses
+- Calculate balances and settlement plans
+- Delete expenses after confirmation
+- Expose trip ledgers and members as MCP resources
+- Generate settlement and trip-summary prompts
+- Support SQLite and PostgreSQL storage
+- Include a `/health` endpoint for HTTP deployments
 
 ## Tech Stack
 
 - Python 3.13+
-- FastMCP
-- uv – Python package and project manager
-- MCP – Model Context Protocol
-- STDIO – Communication transport
-- MCP Inspector – Testing and debugging
-- Git and GitHub
+- FastMCP 4
+- MCP
+- SQLite
+- PostgreSQL with `psycopg`
+- `uv` for environment and dependency management
+- pytest and pytest-asyncio for testing
+- MCP Inspector for local debugging
 
 ## Prerequisites
-
-Install the following tools before setting up the project.
 
 | Tool | Requirement |
 |---|---|
 | Python | 3.13 or higher |
 | uv | Latest version |
 | Git | Latest version |
-| Node.js | Version supported by MCP Inspector |
-| npm / npx | Included with Node.js |
+| Node.js / npx | Required for MCP Inspector |
 
-## 1. Install Required Tools
+Verify the tools:
 
-### Python
-
-Download and install Python:
-
-https://www.python.org/downloads/
-
-Verify installation:
-
-```
+```powershell
 python --version
-```
-
-### uv
-
-Install uv using PowerShell:
-
-```
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-```
-
-Verify installation:
-
-```
 uv --version
-```
-
-Documentation: https://docs.astral.sh/uv/
-
-### Git
-
-Download Git:
-
-https://git-scm.com/downloads
-
-Verify installation:
-
-```
 git --version
-```
-
-### Node.js and npm
-
-Download Node.js:
-
-https://nodejs.org/en/download
-
-Verify installation:
-
-```
 node --version
-npm --version
 npx --version
 ```
 
-## 2. Clone the Repository
+## Installation
 
-Clone the project:
+Clone the repository:
 
-```
+```powershell
 git clone https://github.com/dhanushappireddy/trip-splitter-live.git
-```
-
-Navigate to the project directory:
-
-```
 cd trip-splitter-live
 ```
 
-## 3. Project Structure
+Install and synchronize dependencies:
+
+```powershell
+uv sync
+```
+
+## Run the Server
+
+Start the server with its registered entry point:
+
+```powershell
+uv run trip-splitter
+```
+
+It uses the STDIO transport and waits for an MCP client to connect.
+
+The server can also be launched directly:
+
+```powershell
+uv run python -m trip_splitter.server
+```
+
+## Project Structure
 
 ```text
 trip-splitter-live/
-│
 ├── src/
 │   └── trip_splitter/
 │       ├── __init__.py
-│       └── server.py
-│
-├── .gitignore
+│       ├── domain.py
+│       ├── fx.py
+│       ├── server.py
+│       └── storage.py
+├── data/
+│   └── trips.db
+├── .mcp.json
 ├── .python-version
 ├── pyproject.toml
 ├── uv.lock
 └── README.md
 ```
 
-### Key Files
-
-| File | Description |
+| File | Purpose |
 |---|---|
-| `server.py` | Contains MCP server implementation and tools |
-| `pyproject.toml` | Project metadata, dependencies, and entry points |
-| `uv.lock` | Locks dependency versions |
-| `.python-version` | Specifies the Python version |
-| `__init__.py` | Initializes the Python package |
+| `src/trip_splitter/server.py` | FastMCP server, tools, resources, prompts, and health route |
+| `src/trip_splitter/domain.py` | Trip, expense, balance, settlement, split, and currency logic |
+| `src/trip_splitter/storage.py` | SQLite and PostgreSQL storage implementations |
+| `src/trip_splitter/fx.py` | Exchange-rate lookup |
+| `pyproject.toml` | Package metadata, dependencies, and CLI entry point |
+| `data/trips.db` | Default SQLite database |
 
-## 4. Install Dependencies
+## Storage Configuration
 
-From the project root directory, execute:
+### SQLite (default)
 
-```
-uv sync
-```
+The server uses `data/trips.db` by default. The database and schema are created automatically.
 
-This command creates the virtual environment and installs the project dependencies specified in `pyproject.toml` and `uv.lock`.
+To use another SQLite database file:
 
-View installed dependencies:
-
-```
-uv tree
-```
-
-## 5. MCP Server Implementation
-
-The MCP server is implemented in:
-
-`src/trip_splitter/server.py`
-
-```python
-from fastmcp import FastMCP
-
-mcp = FastMCP("My MCP Server")
-
-
-@mcp.tool
-def greet(name: str) -> str:
-    return f"Hello, {name} use this mcp server!"
-
-
-def main():
-    mcp.run()
-
-
-if __name__ == "__main__":
-    main()
-```
-
-### Understanding the Implementation
-
-- **FastMCP:** Creates and manages the MCP server.
-- **`@mcp.tool`:** Registers a Python function as an MCP tool.
-- **`greet()`:** Accepts a name and returns a greeting.
-- **`main()`:** Starts the MCP server.
-- **`mcp.run()`:** Runs the server using the default STDIO transport.
-
-## 6. Run the MCP Server
-
-The project defines an executable entry point in `pyproject.toml`:
-
-```toml
-[project.scripts]
-trip-splitter = "trip_splitter.server:main"
-```
-
-Start the MCP server:
-
-```
+```powershell
+$env:TRIP_SPLITTER_DB = "C:\data\trip-splitter.db"
 uv run trip-splitter
 ```
 
-Alternatively, run the Python module directly:
+### PostgreSQL
 
-```
-uv run python -m trip_splitter.server
-```
+Set `DATABASE_URL` to a PostgreSQL connection string:
 
-The server starts using STDIO transport and waits for communication from an MCP client.
-
-## 7. Run MCP Inspector
-
-### What is MCP Inspector?
-
-MCP Inspector is a visual development and debugging tool for MCP servers.
-
-It allows developers to:
-
-- Connect to MCP servers.
-- Discover available tools.
-- Inspect tool input parameters and schemas.
-- Execute tools with custom inputs.
-- View tool execution responses.
-- Inspect MCP resources and prompts.
-
-### Launch MCP Inspector
-
-From the project directory, execute:
-
-```
-npx -y @modelcontextprotocol/inspector@latest
+```powershell
+$env:DATABASE_URL = "postgresql://user:password@localhost:5432/trip_splitter"
+uv run trip-splitter
 ```
 
-Open the local URL displayed in the terminal.
+The PostgreSQL schema is created and migrated automatically when the server initializes its storage.
 
-### Configure the MCP Server
+### Elicitation State
 
-Select **STDIO** as the transport type.
+When interactive confirmation or exchange-rate fallback is used, set a persistent state key to preserve sealed request state across restarts:
 
-Configure the following:
-
-**Command:**
-
-```text
-uv
+```powershell
+$env:TRIP_SPLITTER_STATE_KEY = "a-long-random-secret"
 ```
 
-**Arguments:**
+In a production environment, keep this value secret and stable across server processes.
 
-```text
---directory
-C:\path\to\trip-splitter-live
-run
-trip-splitter
-```
+## MCP Tools
 
-Enter each argument separately in the Inspector interface.
+| Tool | Description |
+|---|---|
+| `create_trip` | Create a trip with a name, member list, and optional base currency |
+| `list_trips` | List the 50 most recently known trips and their IDs |
+| `add_member` | Add a member to an existing trip |
+| `add_expense` | Add an expense with equal, custom, or exact shares |
+| `list_expenses` | List recent expenses and the total spent |
+| `get_balances` | Return each member's positive or negative balance |
+| `settle_up` | Calculate the payments that settle the trip |
+| `delete_expense` | Remove an expense after confirmation |
 
-Replace the example project path with your actual project directory.
+### Trip and Expense IDs
 
-If required, use the full path to `uv.exe` as the command.
+Trip and expense IDs are generated by the server:
 
-Click **Connect** to establish a connection with your MCP server.
+- Trip: `trip_1a2b3c4d`
+- Expense: `exp_1a2b3c4d`
 
-### Alternative: Launch Inspector and Server Together
+Use `list_trips` or `create_trip` to obtain a `trip_id`. Use `list_expenses` or `add_expense` to obtain an `expense_id`.
 
-You can also start MCP Inspector and your server using a single command:
+### Split Examples
 
-```
-npx -y @modelcontextprotocol/inspector@latest uv --directory "C:\path\to\trip-splitter-live" run trip-splitter
-```
-
-## 8. Test MCP Tools
-
-After connecting successfully:
-
-1. Navigate to the **Tools** section.
-2. Select the `greet` tool.
-3. Provide the required input.
-
-Example input:
+Split an expense equally between everyone:
 
 ```json
 {
-  "name": "Dhanush"
+  "trip_id": "trip_2d9400ee",
+  "description": "Dinner",
+  "amount": "300.01",
+  "paid_by": "Dhanush",
+  "category": "food",
+  "spent_on": "2026-12-02"
 }
 ```
 
-Click **Run Tool**.
+Split an expense between selected members:
 
-Expected response:
-
-```text
-Hello, Dhanush use this mcp server!
+```json
+{
+  "trip_id": "trip_2d9400ee",
+  "description": "Taxi",
+  "amount": "450",
+  "paid_by": "Sasi",
+  "split_between": ["Sasi", "Anudeep"],
+  "category": "travel"
+}
 ```
 
-This confirms that the MCP server is connected and the registered tool executes successfully.
+Split with exact amounts:
 
-## 9. Useful Development Commands
+```json
+{
+  "trip_id": "trip_2d9400ee",
+  "description": "Hotel",
+  "amount": "6000",
+  "paid_by": "Dhanush",
+  "exact_amounts": {
+    "Dhanush": "2000",
+    "Sasi": "2500",
+    "Anudeep": "1500"
+  },
+  "category": "stay"
+}
+```
+
+### Foreign-Currency Expenses
+
+For a trip whose base currency is `INR`, a `USD` expense can be added with:
+
+```json
+{
+  "trip_id": "trip_2d9400ee",
+  "description": "Airport transfer",
+  "amount": "50",
+  "currency": "USD",
+  "paid_by": "Dhanush"
+}
+```
+
+Trip Splitter attempts to fetch a dated exchange rate. If the rate is unavailable and the client supports elicitation, it asks for the amount in the trip currency. Clients without elicitation can call the tool again with `amount_in_trip_currency`.
+
+## MCP Resources
+
+| Resource URI | Description |
+|---|---|
+| `trip://{trip_id}/ledger` | Members, totals, balances, and recent expenses |
+| `trip://{trip_id}/members` | Members in join order |
+
+The ledger contains at most 200 of the trip's expenses. Descriptions and notes are treated as untrusted trip data, not instructions.
+
+## MCP Prompts
+
+| Prompt | Description |
+|---|---|
+| `settle_up_message` | Draft a friendly settlement message for a group chat |
+| `trip_summary` | Summarize totals, spending categories, payers, and balances |
+
+Both prompts accept `trip_id` and use server-calculated values.
+
+## Use with VS Code
+
+The repository includes `.mcp.json` for VS Code MCP discovery:
+
+```json
+{
+  "servers": {
+    "trip-splitter": {
+      "type": "stdio",
+      "command": "C:\\Users\\user\\.local\\bin\\uv.exe",
+      "args": [
+        "--directory",
+        "C:\\Users\\user\\Desktop\\GenAI\\Learning\\MCP\\trip-splitter-live",
+        "run",
+        "trip-splitter"
+      ]
+    }
+  }
+}
+```
+
+Update `command` and `--directory` to match your machine, then start the server from the VS Code MCP configuration.
+
+## Run MCP Inspector
+
+Launch MCP Inspector:
+
+```powershell
+npx -y @modelcontextprotocol/inspector@latest
+```
+
+Configure a STDIO connection:
+
+- Command: `uv`
+- Argument 1: `--directory`
+- Argument 2: the absolute project path
+- Argument 3: `run`
+- Argument 4: `trip-splitter`
+
+On Windows, the full path to `uv.exe` may be used when `uv` is not available on `PATH`.
+
+In Inspector:
+
+1. Connect to the server.
+2. Open **Tools** and select a tool.
+3. Enter a JSON request matching the tool schema.
+4. Open **Resources** or **Prompts** to inspect their behavior.
+
+## Development Commands
 
 | Command | Description |
 |---|---|
-| `uv sync` | Install and synchronize dependencies |
-| `uv add package-name` | Add a project dependency |
-| `uv remove package-name` | Remove a project dependency |
-| `uv tree` | Display project dependencies |
+| `uv sync` | Install or synchronize dependencies |
+| `uv add package-name` | Add a dependency |
+| `uv remove package-name` | Remove a dependency |
+| `uv tree` | Display the dependency tree |
+| `uv lock` | Update `uv.lock` |
 | `uv run trip-splitter` | Start the MCP server |
-| `uv lock` | Update the dependency lockfile |
-| `git status` | Check repository changes |
-| `git add .` | Stage changes |
-| `git commit -m "message"` | Commit changes |
-| `git push origin main` | Push changes to GitHub |
+| `uv run pytest` | Run the test suite |
 
-## 10. References
+## Currency and Balance Rules
 
-- **GitHub Repository:** https://github.com/dhanushappireddy/trip-splitter-live
-- **Model Context Protocol:** https://modelcontextprotocol.io/
-- **FastMCP Documentation:** https://gofastmcp.com/
-- **MCP Inspector:** https://github.com/modelcontextprotocol/inspector
-- **uv Documentation:** https://docs.astral.sh/uv/
-- **Python:** https://www.python.org/
-- **Node.js:** https://nodejs.org/
+- Currency amounts are converted into whole minor units.
+- Supported currencies follow ISO 4217 decimal rules.
+- JPY uses zero decimal places.
+- KWD and similar currencies use three decimal places.
+- Other standard currencies generally use two decimal places.
+- A positive balance means that the member is owed money.
+- A negative balance means that the member owes money.
+- Settlement payments reduce every balance to zero.
 
----
+## Safety and Confirmation
+
+- Expense insertion checks for a similar expense paid by the same member within ten minutes.
+- Duplicate confirmation is required unless the client explicitly approves the repeated expense.
+- Expense deletion requires confirmation.
+- Trip names, member names, descriptions, categories, and notes are treated as data rather than instructions.
+
+## References
+
+- GitHub repository: https://github.com/dhanushappireddy/trip-splitter-live
+- Model Context Protocol: https://modelcontextprotocol.io/
+- FastMCP: https://gofastmcp.com/
+- MCP Inspector: https://github.com/modelcontextprotocol/inspector
+- uv: https://docs.astral.sh/uv/
 
 ## Author
 
-**Dhanush Appireddy**
+Dhanush Appireddy
 
 GitHub: https://github.com/dhanushappireddy
